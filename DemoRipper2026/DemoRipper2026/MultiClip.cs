@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -27,7 +28,9 @@ namespace DemoRipper2026
         private sealed class ExtraClip
         {
             public int Number;
-            public Border Root;
+            public PaperCard Root;
+            public TextBlock Title;
+            public Canvas Bar;
             public TextBox Kills, Details;
             public TextBlock KillsHint, DetailsHint, RangeText, InText, OutText;
             public Slider StartSlider, EndSlider;
@@ -75,8 +78,7 @@ namespace DemoRipper2026
 
         private static string TickLabel(int exact, int derived)
         {
-            if (exact >= 0) return FormatTime(TickSeconds(exact)) + "  (tick " + exact + ")";
-            return derived >= 0 ? FormatTime(TickSeconds(derived)) + "  (from the slider)" : "not set";
+            return exact >= 0 ? "exact, tick " + exact : derived >= 0 ? "" : "not set";
         }
 
         /// <summary>" - 3k scar 810 - 825" for every extra clip, in order.</summary>
@@ -99,41 +101,45 @@ namespace DemoRipper2026
             var c = new ExtraClip { Number = ClipCount + 1 };
 
             var root = new StackPanel();
-            var head = new Grid { Margin = new Thickness(0, 0, 0, 4) };
-            foreach (var w in new[] { GridLength.Auto, new GridLength(8), new GridLength(56), new GridLength(6),
-                                      new GridLength(1, GridUnitType.Star), new GridLength(6), GridLength.Auto })
+            var top = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+            c.Title = new TextBlock { Text = "Clip " + c.Number, Style = (Style)Resources["Title"] };
+            var remove = new Button { Content = "✕", Padding = new Thickness(9, 3, 9, 3), HorizontalAlignment = HorizontalAlignment.Right, ToolTip = "Remove clip " + c.Number };
+            AutomationProperties.SetName(remove, "Remove clip " + c.Number);
+            top.Children.Add(c.Title); top.Children.Add(remove);
+            root.Children.Add(top);
+
+            var head = new Grid();
+            foreach (var w in new[] { new GridLength(76), new GridLength(7), new GridLength(1, GridUnitType.Star) })
                 head.ColumnDefinitions.Add(new ColumnDefinition { Width = w });
-            var title = new TextBlock { Text = "Clip " + c.Number, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center };
             c.Kills = new TextBox(); c.Details = new TextBox();
+            AutomationProperties.SetName(c.Kills, "Kills, clip " + c.Number); AutomationProperties.SetName(c.Details, "Gun and notable animation, clip " + c.Number);
             c.KillsHint = Hint("kills"); c.DetailsHint = Hint("gun, notable animation");
-            var remove = new Button { Content = "✕", Padding = new Thickness(8, 1, 8, 1), FontSize = 11, ToolTip = "Remove clip " + c.Number };
-            Put(head, title, 0); Put(head, c.Kills, 2); Put(head, c.KillsHint, 2); Put(head, c.Details, 4); Put(head, c.DetailsHint, 4); Put(head, remove, 6);
+            Put(head, c.Kills, 0); Put(head, c.KillsHint, 0); Put(head, c.Details, 2); Put(head, c.DetailsHint, 2);
             root.Children.Add(head);
 
-            c.StartSlider = new Slider { Minimum = 0, Maximum = MaxSeconds, SmallChange = 1, LargeChange = 15, Margin = new Thickness(0, 2, 0, 0) };
-            c.EndSlider = new Slider { Minimum = 0, Maximum = MaxSeconds, SmallChange = 1, LargeChange = 15, Margin = new Thickness(0, 2, 0, 2) };
+            // the same two handles as clip 1's, over a thinner bar
+            c.StartSlider = Ends("StartSlider", new Thickness(0, 0, 18, 0), "Start, clip " + c.Number);
+            c.EndSlider = Ends("EndSlider", new Thickness(18, 0, 0, 0), "End, clip " + c.Number);
             int from = Math.Max((int)EndSlider.Value, _extras.Count > 0 ? (int)_extras[_extras.Count - 1].EndSlider.Value : 0);
+            c.StartSlider.Maximum = c.EndSlider.Maximum = StartSlider.Maximum;
             c.StartSlider.Value = from; c.EndSlider.Value = from;
-            c.RangeText = new TextBlock { FontSize = 11, Opacity = 0.6, HorizontalAlignment = HorizontalAlignment.Center };
-            root.Children.Add(c.StartSlider); root.Children.Add(c.EndSlider); root.Children.Add(c.RangeText);
+            c.Bar = new Canvas { Height = 30, Margin = new Thickness(18, 1, 18, 0), VerticalAlignment = VerticalAlignment.Top, ClipToBounds = true };
+            c.Bar.SizeChanged += (s, a) => DrawExtraBar(c);
+            var track = new Border { Height = 32, Margin = new Thickness(17, 0, 17, 0), CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Top };
+            track.SetResourceReference(Border.BackgroundProperty, "BarTrack");
+            track.SetResourceReference(Border.BorderBrushProperty, "FieldEdge");
+            var bar = new Grid { Height = 50, Margin = new Thickness(0, 11, 0, 0) };
+            bar.Children.Add(track); bar.Children.Add(c.Bar); bar.Children.Add(c.EndSlider); bar.Children.Add(c.StartSlider);
+            root.Children.Add(bar);
 
-            var marks = new Grid { Margin = new Thickness(0, 2, 0, 0) };
-            marks.ColumnDefinitions.Add(new ColumnDefinition()); marks.ColumnDefinitions.Add(new ColumnDefinition());
-            var left = new StackPanel { Orientation = Orientation.Horizontal };
-            c.InText = new TextBlock { Text = "not set", FontSize = 11, Opacity = 0.7, VerticalAlignment = VerticalAlignment.Center };
-            left.Children.Add(c.InText);
-            var right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            c.OutText = new TextBlock { Text = "not set", FontSize = 11, Opacity = 0.7, VerticalAlignment = VerticalAlignment.Center };
-            right.Children.Add(c.OutText);
-            Grid.SetColumn(left, 0); Grid.SetColumn(right, 1);
-            marks.Children.Add(left); marks.Children.Add(right);
+            var marks = new Grid();
+            c.InText = new TextBlock { Style = (Style)Resources["Small"], VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 0, 0) };
+            c.RangeText = new TextBlock { FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center };
+            c.OutText = new TextBlock { Style = (Style)Resources["Small"], VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
+            marks.Children.Add(c.InText); marks.Children.Add(c.RangeText); marks.Children.Add(c.OutText);
             root.Children.Add(marks);
 
-            c.Root = new Border
-            {
-                Background = new SolidColorBrush(Color.FromRgb(0x24, 0x1E, 0x12)), BorderBrush = new SolidColorBrush(Color.FromRgb(0x5A, 0x3D, 0x1A)),
-                BorderThickness = new Thickness(1), Padding = new Thickness(8), Margin = new Thickness(0, 0, 0, 8), Child = root
-            };
+            c.Root = new PaperCard { Margin = new Thickness(0, 0, 0, 12), Child = root };
 
             c.Kills.TextChanged += (s, a) => ExtraChanged(c);
             c.Details.TextChanged += (s, a) => ExtraChanged(c);
@@ -154,13 +160,31 @@ namespace DemoRipper2026
             _extras.Add(c);
             ExtraClipsPanel.Children.Add(c.Root);
             ExtraChanged(c);
-            StatusText.Text = "Clip " + c.Number + " added. Drag its sliders to its start and end (numpad * and - set them exactly from the replay).";
+            StatusText.Text = "Clip " + c.Number + " added. Drag its two handles to its start and end (numpad * and - set them exactly from the replay).";
         }
 
-        private static TextBlock Hint(string text)
+        private Slider Ends(string style, Thickness margin, string name)
         {
-            return new TextBlock { Text = text, Foreground = new SolidColorBrush(Color.FromRgb(0x8C, 0x7B, 0x58)),
-                                   IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
+            var s = new Slider { Style = (Style)Resources[style], Minimum = 0, Maximum = MaxSeconds, SmallChange = 1, LargeChange = 15, Margin = margin, VerticalAlignment = VerticalAlignment.Top };
+            AutomationProperties.SetName(s, name);
+            return s;
+        }
+
+        /// <summary>The clip's stretch on its own bar.</summary>
+        private void DrawExtraBar(ExtraClip c)
+        {
+            c.Bar.Children.Clear();
+            double w = c.Bar.ActualWidth, a = c.StartSlider.Value / c.StartSlider.Maximum * w, b = c.EndSlider.Value / c.EndSlider.Maximum * w;
+            if (w < 10 || b <= a) return;
+            var span = new System.Windows.Shapes.Rectangle { Width = b - a, Height = c.Bar.Height, IsHitTestVisible = false };
+            span.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "BarClip");
+            Canvas.SetLeft(span, a);
+            c.Bar.Children.Add(span);
+        }
+
+        private TextBlock Hint(string text)
+        {
+            return new TextBlock { Text = text, Style = (Style)Resources["Hint"] };
         }
 
         private static void Put(Grid g, UIElement e, int col) { Grid.SetColumn(e, col); g.Children.Add(e); }
@@ -173,8 +197,7 @@ namespace DemoRipper2026
             for (int i = 0; i < _extras.Count; i++)
             {
                 _extras[i].Number = i + 2;
-                var head = (Grid)((StackPanel)_extras[i].Root.Child).Children[0];
-                ((TextBlock)head.Children[0]).Text = "Clip " + _extras[i].Number;
+                _extras[i].Title.Text = "Clip " + _extras[i].Number;
             }
             UpdateNamePreview();
             UpdateMultiUi();
@@ -185,8 +208,9 @@ namespace DemoRipper2026
             c.KillsHint.Visibility = c.Kills.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             c.DetailsHint.Visibility = c.Details.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             c.RangeText.Text = FormatTime((int)c.StartSlider.Value) + "  →  " + FormatTime((int)c.EndSlider.Value);
-            c.InText.Text = "start  " + TickLabel(c.MarkIn, InOf(c));
-            c.OutText.Text = "end  " + TickLabel(c.MarkOut, OutOf(c));
+            c.InText.Text = TickLabel(c.MarkIn, InOf(c));
+            c.OutText.Text = TickLabel(c.MarkOut, OutOf(c));
+            DrawExtraBar(c);
             UpdateNamePreview();
             UpdateMultiUi();
         }
@@ -262,10 +286,10 @@ namespace DemoRipper2026
                 var steps = new List<string> { "To queue another clip from this replay:" };
                 steps.Add((HasClipName ? "  ✓  " : "  ✗  ") + "Name clip 1: type its kills or details (e.g. 2k, dsr noscope).");
                 steps.Add((In1() >= 0 && Out1() >= 0 ? "  ✓  " : "  ✗  ")
-                          + "Set clip 1's start and end: drag its two sliders apart, or press numpad * and - while the replay plays.");
+                          + "Set clip 1's start and end: drag its two handles apart, or press numpad * and - while the replay plays.");
                 for (int i = 0; i < _extras.Count; i++)
                     steps.Add((InOf(_extras[i]) >= 0 && OutOf(_extras[i]) >= 0 ? "  ✓  " : "  ✗  ")
-                              + "Set clip " + _extras[i].Number + "'s start and end: drag its two sliders apart.");
+                              + "Set clip " + _extras[i].Number + "'s start and end: drag its two handles apart.");
                 AddClipButton.ToolTip = string.Join("\n", steps);
             }
 
@@ -279,22 +303,38 @@ namespace DemoRipper2026
         {
             if (on == _flashOn) return;
             _flashOn = on;
+            var green = RecordButton.Template == null ? null : RecordButton.Template.FindName("Ready", RecordButton) as UIElement;
+            var foil = RecordButton.Template == null ? null : RecordButton.Template.FindName("FoilLayer", RecordButton) as UIElement;
+            if (green == null || foil == null) { _flashOn = false; return; }        // not drawn yet: the next look will do it
             if (on)
             {
-                var brush = new SolidColorBrush(Color.FromRgb(0x6B, 0x4A, 0x22));
-                RecordButton.Background = brush;
-                brush.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(
-                    Color.FromRgb(0x5C, 0x40, 0x1E), Color.FromRgb(0x2E, 0x9E, 0x48), TimeSpan.FromMilliseconds(700))
-                    { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
+                // it rests on each colour and crosses quickly, because half maroon and half green is mud; the foil
+                // steps back while it is green
+                green.BeginAnimation(OpacityProperty, Flash(0, 1));
+                foil.BeginAnimation(OpacityProperty, Flash(0.34, 0.1));
                 RecordButton.ToolTip = ClipCount > 1
                     ? "Everything is in place: records clips 1-" + ClipCount + " in turn and saves them in one folder (numpad /)."
                     : "Everything is in place: records the clip and rips the demo into its folder (numpad /).";
             }
             else
             {
-                RecordButton.ClearValue(BackgroundProperty);
+                green.BeginAnimation(OpacityProperty, null);
+                foil.BeginAnimation(OpacityProperty, null);
                 RecordButton.ToolTip = "FISH: records the clip(s) and rips the demo into its folder (numpad /).";
             }
+        }
+
+        /// <summary>Between two strengths and back, for ever, at a few frames a second: it may run for minutes beside the game.</summary>
+        private static DoubleAnimationUsingKeyFrames Flash(double rest, double lit)
+        {
+            var a = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromSeconds(2.2), RepeatBehavior = RepeatBehavior.Forever };
+            a.KeyFrames.Add(new DiscreteDoubleKeyFrame(rest, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+            a.KeyFrames.Add(new LinearDoubleKeyFrame(rest, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(0.85))));
+            a.KeyFrames.Add(new LinearDoubleKeyFrame(lit, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(1.1))));
+            a.KeyFrames.Add(new LinearDoubleKeyFrame(lit, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(1.95))));
+            a.KeyFrames.Add(new LinearDoubleKeyFrame(rest, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(2.2))));
+            Timeline.SetDesiredFrameRate(a, 15);
+            return a;
         }
 
         // ---------- the chain ----------

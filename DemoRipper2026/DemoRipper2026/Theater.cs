@@ -210,7 +210,17 @@ namespace DemoRipper2026
                 // would pass the start tick or a jump forward already did.
                 int next = GridAtOrBefore(tick) + GridSpacing;
                 if (overshot || next > startTick || (endTick > 0 && next >= endTick))
+                {
+                    // At the very end of a replay the tick stands still without being paused, so it looked paused above
+                    // and plays on after a jump. Pressing play next would then pause it.
+                    if (moved && IsPlaying())
+                    {
+                        tick = Pause();
+                        Note("it was still playing: paused at " + tick);
+                        if (tick > startTick) continue;
+                    }
                     return Done(tick, startTick);
+                }
 
                 // BO2 only has jump points as far as the replay has been watched,
                 // so on a first watch a jump forward can go nowhere. Play from here.

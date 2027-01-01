@@ -48,14 +48,14 @@ by hand after an update.
 
 ## What success looks like
 
-For the build the app was made for (2026-08-17), the log reads:
+For the build the app was made for (2026-10-26), the log reads:
 
 ```
-demo data        47344080
-file name        44940850
-thumbnail        44941368
-summary length   44941884
-summary          44589248   matches the demo's .summary
+demo data        47348176
+file name        44944946
+thumbnail        44945464
+summary length   44945980
+summary          44593344   matches the demo's .summary
 ```
 
 After an update the numbers will be different. What matters is that every line has a number and
@@ -71,5 +71,5 @@ the summary line ends with `matches the demo's .summary`.
 | `summary   not found` | No `.demo.summary` matched and the guess found nothing either (it needs the file name). Load the right demo first. |
 
 The boxes are saved when you press **Save** and again when the app closes, so correct a wrong
-number before you close it. The 2026-08-17 numbers above are the built-in ones, if you need to
+number before you close it. The 2026-10-26 numbers above are the built-in ones, if you need to
 type them back.

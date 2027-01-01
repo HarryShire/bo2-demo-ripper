@@ -3,9 +3,9 @@ BO2 Demo Ripper - third-party notices
 
 Bo2DemoRipper2026.exe is a single file: the libraries below are compiled into
 it, so their licence notices travel with it. This file is also viewable inside
-the app, under "Offsets and maintenance" -> "Third-party notices".
+the app, under "Advanced" -> "Third-party notices".
 
-Last updated for version 1.2.1.
+Last updated for version 1.3.0.
 
 
 -------------------------------------------------------------------------------

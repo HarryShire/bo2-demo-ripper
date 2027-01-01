@@ -22,28 +22,6 @@ namespace DemoRipper2026
         private int _barTick = -1, _barEnd = -1;
         private string _barDemo = "";
 
-        private static readonly Brush BarTrack = Frozen(Color.FromRgb(0x24, 0x1E, 0x12));
-        private static readonly Brush BarKnown = Frozen(Color.FromRgb(0x3A, 0x2F, 0x1A));
-        private static readonly Brush BarNotch = Frozen(Color.FromArgb(0xB0, 0xC9, 0xA4, 0x5C));
-        private static readonly Brush BarClip = Frozen(Color.FromArgb(0x90, 0xC9, 0xA4, 0x5C));
-        private static readonly Brush BarHead = Frozen(Color.FromRgb(0xF3, 0xE6, 0xC4));
-        private static readonly Brush BarUnknownText = Frozen(Color.FromRgb(0x8C, 0x7B, 0x58));
-
-        private static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
-
-        private static Brush UnknownFill()
-        {
-            // diagonal hatching: "not known yet"
-            var g = new DrawingGroup();
-            g.Children.Add(new GeometryDrawing(Frozen(Color.FromRgb(0x1C, 0x17, 0x0E)), null, new RectangleGeometry(new Rect(0, 0, 8, 8))));
-            g.Children.Add(new GeometryDrawing(null, new Pen(Frozen(Color.FromRgb(0x4A, 0x3A, 0x1E)), 1.2),
-                new LineGeometry(new Point(0, 8), new Point(8, 0))));
-            var b = new DrawingBrush(g) { TileMode = TileMode.Tile, Viewport = new Rect(0, 0, 8, 8), ViewportUnits = BrushMappingMode.Absolute };
-            b.Freeze();
-            return b;
-        }
-        private static readonly Brush BarUnknown = UnknownFill();
-
         /// <summary>From the poll: the replay's tick and end (ok = a replay is playing).</summary>
         private void UpdateDemoBar(bool ok, int tick, int end)
         {
@@ -70,7 +48,6 @@ namespace DemoRipper2026
         private void FitSlidersToDemo(int end)
         {
             int max = Math.Max(1, Math.Min(MaxSeconds, TickSeconds(end) + 1));
-            if ((int)StartSlider.Maximum == max) return;
             foreach (Slider s in AllSliders()) if (s.Value <= max) s.Maximum = max;
         }
 
@@ -86,30 +63,29 @@ namespace DemoRipper2026
             DemoBarTop.Children.Clear();
             DemoBarTime.Children.Clear();
             double w = DemoBar.ActualWidth, h = DemoBar.ActualHeight;
-            if (w < 10 || h < 4) return;
-            Add(new Rectangle { Width = w, Height = h, Fill = BarTrack, RadiusX = 3, RadiusY = 3 }, 0, 0);
+            if (w < 10 || h < 4 || !Resources.Contains("BarHead")) return;
             DemoBarUnknown.Height = h;
             if (_barEnd <= 0)
             {
                 DemoBarUnknown.Visibility = Visibility.Collapsed;
-                var none = new TextBlock { Text = "no replay playing", FontSize = 10, Foreground = BarUnknownText };
-                Add(none, 6, (h - 13) / 2);
+                var none = new TextBlock { Text = "No replay playing", FontSize = 12, Foreground = Paint("Soft") };
+                Add(none, 9, (h - 17) / 2);
                 return;
             }
             Func<int, double> X = t => Math.Max(0, Math.Min(w, w * t / (double)_barEnd));
 
             int seen; _furthestSeen.TryGetValue(_barDemo, out seen);
             double known = X(seen);
-            Add(new Rectangle { Width = known, Height = h, Fill = BarKnown }, 0, 0);
+            Add(new Rectangle { Width = known, Height = h, Fill = Paint("BarKnown") }, 0, 0);
 
             // the jump points BO2 has laid: every 10 s, as far as it was played
             for (int t = 12000; t <= seen && t < _barEnd; t += 10000)
-                Add(new Rectangle { Width = 1, Height = h * 0.45, Fill = BarNotch }, X(t), h * 0.55);
+                Add(new Rectangle { Width = 1, Height = h * 0.45, Fill = Paint("BarNotch") }, X(t), h * 0.55);
 
             // not laid yet: a hatched fill, no label
             if (known < w - 1)
             {
-                DemoBarUnknown.Fill = BarUnknown;
+                DemoBarUnknown.Fill = Paint("BarUnknown");
                 DemoBarUnknown.Margin = new Thickness(known, 0, 0, 0);
                 DemoBarUnknown.Width = w - known;
                 DemoBarUnknown.Visibility = Visibility.Visible;
@@ -126,17 +102,16 @@ namespace DemoRipper2026
                 // the current time, above the playhead
                 var time = new TextBlock
                 {
-                    Text = FormatTime(TickSeconds(_barTick)), FontSize = 14, FontWeight = FontWeights.SemiBold,
-                    FontFamily = new FontFamily("Bahnschrift, Segoe UI"), FontStretch = FontStretches.Condensed,
-                    Foreground = BarHead, IsHitTestVisible = false
+                    Text = FormatTime(TickSeconds(_barTick)), FontSize = 14, FontWeight = FontWeights.Bold,
+                    Foreground = Paint("BarHead"), IsHitTestVisible = false
                 };
                 time.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 double tw = time.DesiredSize.Width;
                 Canvas.SetLeft(time, Math.Max(0, Math.Min(w - tw, x - tw / 2)));
                 Canvas.SetTop(time, Math.Max(0, DemoBarTime.ActualHeight - time.DesiredSize.Height + 2));
                 DemoBarTime.Children.Add(time);
-                AddTop(new Rectangle { Width = 2, Height = h, Fill = BarHead }, x - 1, 0);
-                AddTop(new Polygon { Points = new PointCollection { new Point(-4, 0), new Point(4, 0), new Point(0, 5) }, Fill = BarHead }, x, 0);
+                AddTop(new Rectangle { Width = 2, Height = h, Fill = Paint("BarHead") }, x - 1, 0);
+                AddTop(new Polygon { Points = new PointCollection { new Point(-5, 0), new Point(5, 0), new Point(0, 6) }, Fill = Paint("BarHead") }, x, 0);
             }
         }
 
@@ -144,7 +119,7 @@ namespace DemoRipper2026
         {
             if (a < 0 || b <= a) return;
             double x0 = X(a), x1 = X(b);
-            Add(new Rectangle { Width = Math.Max(2, x1 - x0), Height = 4, Fill = BarClip, IsHitTestVisible = false }, x0, 0);
+            AddTop(new Rectangle { Width = Math.Max(2, x1 - x0), Height = h, Fill = Paint("BarClip") }, x0, 0);
         }
 
         private void Add(UIElement e, double x, double y)

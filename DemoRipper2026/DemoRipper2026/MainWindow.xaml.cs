@@ -19,22 +19,33 @@ namespace DemoRipper2026
 {
     public partial class MainWindow : Window
     {
-        // Retail build 2026-08-17: the demo's data (pointer, then size), its file name, thumbnail,
+        // Retail build 2026-10-26: the demo's data (pointer, then size), its file name, thumbnail,
         // summary and the summary's length.
-        private const int DefDemoData = 47344080;
-        private const int DefFileName = 44940850;
-        private const int DefThumb = 44941368;
-        private const int DefSummary = 44589248;
-        private const int DefSummaryLength = 44941884;
+        private const int DefDemoData = 47348176;
+        private const int DefFileName = 44944946;
+        private const int DefThumb = 44945464;
+        private const int DefSummary = 44593344;
+        private const int DefSummaryLength = 44945980;
+
+        private const string OffsetsBuild = "2026-10-26";
+
+        // The built-in offsets of the build before (2026-08-17). The app saves the boxes when it closes,
+        // so a settings file from an older version holds these, and they must not replace the new ones.
+        private static readonly Dictionary<string, string> OldBuiltIn = new Dictionary<string, string>
+        {
+            { "demodata", "47344080" }, { "filename", "44940850" }, { "thumb", "44941368" },
+            { "summary", "44589248" }, { "summarylength", "44941884" },
+            { "tick", "13068896" }, { "endtick", "46225264" },
+        };
 
         private const int ZeroRunWarn = 50;
         private const int MaxDemoBytes = 256 * 1024 * 1024;
         private const int MaxSeconds = 720;   // no replay runs past 12 minutes
         private const int DefObsPort = 4455;  // obs-websocket's default
 
-        // Replay clock, retail build 2026-08-17: the current tick and the replay's last tick.
-        private const int DefTick = 13068896;
-        private const int DefEndTick = 46225264;
+        // Replay clock, retail build 2026-10-26: the current tick and the replay's last tick.
+        private const int DefTick = 13072992;
+        private const int DefEndTick = 46229360;
 
         // The on-screen replay timer shows whole seconds: floor((tick - 1500) / 1000).
         private const int TickClockOffsetMs = 1500;
@@ -128,12 +139,14 @@ namespace DemoRipper2026
         private volatile bool _armed;           // waiting for the start tick to start recording
         private volatile bool _autoEndActive;   // recording; stop when the end tick is crossed
         private volatile int _watchIn = -1, _watchOut = -1, _watchOffTick;
+        // Where the replay stood when it was armed. The watcher can be up to 50 ms late to its first look, and "Go to"
+        // pauses just a few ms before the start: without this, FISH right after "Go to" played past the start unseen.
+        private volatile int _armedFrom = -1;
 
         public MainWindow()
         {
             InitializeComponent();
             PopulateMaps();
-            StartRecordLabelFade();
 
             _poll = new DispatcherTimer(DispatcherPriority.Normal)
             {
@@ -159,7 +172,8 @@ namespace DemoRipper2026
             watcher.Start();
 
             LoadSettings();
-            Loaded += (s, e) => StartPetals();
+            StartLook();
+            VersionText.Text = "BO2 Demo Ripper " + typeof(MainWindow).Assembly.GetName().Version.ToString(3);
             _ready = true;
 
             SyncFromSliders();
@@ -178,16 +192,12 @@ namespace DemoRipper2026
         {
             bool ok = Mem.Attach(ProcessBox.Text.Trim()) && Mem.ModuleBase != IntPtr.Zero;
 
-            if (ok)
-            {
-                ConnectionText.Text = "Found Retail BO2 successfully";
-                ConnectionText.Foreground = new SolidColorBrush(Color.FromRgb(0x7C, 0xC4, 0x6E));
-            }
-            else
-            {
-                ConnectionText.Text = "Not connected";
-                ConnectionText.Foreground = new SolidColorBrush(Color.FromRgb(0xD9, 0x89, 0x3A));
-            }
+            bool there = Mem.AttachedName.Length > 0;        // running, but Windows may not let this app read it
+            ConnectionText.Text = ok ? "BO2 is running" : there ? "BO2 can't be read" : "BO2 isn't running";
+            ConnectionText.ToolTip = there && !ok
+                ? "BO2 is open, but Windows won't let this app read it. If BO2 runs as administrator, start this app as administrator too." : null;
+            ConnectionSeed.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, ok ? "Good" : "Warn");
+            StartGameButton.Visibility = there ? Visibility.Collapsed : Visibility.Visible;
             return ok;
         }
 
@@ -268,7 +278,6 @@ namespace DemoRipper2026
             int a = (int)StartSlider.Value, b = (int)EndSlider.Value;
             StartBox.Text = FormatTime(a);
             EndBox.Text = FormatTime(b);
-            RangeText.Text = FormatTime(a) + "  \u2192  " + FormatTime(b);
             _syncing = false;
             UpdateNamePreview();
         }
@@ -288,7 +297,6 @@ namespace DemoRipper2026
             _syncing = true;
             StartSlider.Value = a;
             EndSlider.Value = b;
-            RangeText.Text = FormatTime(a) + "  \u2192  " + FormatTime(b);
             _syncing = false;
             ReconcileMarks();
             UpdateNamePreview();
@@ -351,9 +359,9 @@ namespace DemoRipper2026
         }
 
         // ================= PLAYER NAME =================
-        // The player being watched, read from the game (read-only), or typed. Retail t6mp, 2026-08-17
-        // build: the players at module+0x2C8FBDC, 0x120 bytes each with the name first, indexed by the
-        // theater's spectate slot; the slot being followed at module+0x256E440.
+        // The player being watched, read from the game (read-only), or typed. Retail t6mp, 2026-10-26
+        // build: the players at module+0x2C90BDC, 0x120 bytes each with the name first, indexed by the
+        // theater's spectate slot; the slot being followed at module+0x256F440.
         private const int RosterStride = 0x120, RosterSlots = 18;
         private bool _settingPlayer;
         private string _rosterKey = "";
@@ -366,7 +374,7 @@ namespace DemoRipper2026
         private bool PlayerTables(out int roster, out int selected)
         {
             string p = (Mem.AttachedName ?? "").ToLowerInvariant();
-            if (p == "t6mp") { roster = 0x2C8FBDC; selected = 0x256E440; return true; }
+            if (p == "t6mp") { roster = 0x2C90BDC; selected = 0x256F440; return true; }
             roster = selected = -1;
             return false;
         }
@@ -446,7 +454,7 @@ namespace DemoRipper2026
         private void UpdateNamePreview()
         {
             if (NamePreviewText == null || KillsBox == null || MapCombo == null) return;
-            NamePreviewText.Text = HasClipName ? "saves as   " + BuildFolderName() : "";
+            NamePreviewText.Text = HasClipName ? "Saves as  " + BuildFolderName() : "Type the kills or the gun to name the clip.";
             UpdateMultiUi();
         }
 
@@ -454,44 +462,20 @@ namespace DemoRipper2026
         private void ShowNameWarning()
         {
             NameWarningText.Visibility = Visibility.Visible;
-            NameWarningText.BeginAnimation(OpacityProperty, new DoubleAnimation(1.0, 0.35, TimeSpan.FromSeconds(0.7))
+            var pulse = new DoubleAnimation(1.0, 0.6, TimeSpan.FromSeconds(0.7))
             {
                 AutoReverse = true,
                 RepeatBehavior = RepeatBehavior.Forever,
                 EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
-            });
+            };
+            Timeline.SetDesiredFrameRate(pulse, 12);
+            NameWarningText.BeginAnimation(OpacityProperty, pulse);
         }
 
         private void HideNameWarning()
         {
             NameWarningText.BeginAnimation(OpacityProperty, null);
             NameWarningText.Visibility = Visibility.Collapsed;
-        }
-
-        /// <summary>
-        /// The idle FISH label cross-fades between two copies of itself (RecordLabelA/B).
-        /// Each holds 2.2 s, then they cross-fade over 0.4 s.
-        /// </summary>
-        private void StartRecordLabelFade()
-        {
-            RecordLabelA.BeginAnimation(OpacityProperty, LabelFade(1, 0));
-            RecordLabelB.BeginAnimation(OpacityProperty, LabelFade(0, 1));
-        }
-
-        private static DoubleAnimationUsingKeyFrames LabelFade(double first, double second)
-        {
-            var ease = new SineEase { EasingMode = EasingMode.EaseInOut };
-            var a = new DoubleAnimationUsingKeyFrames
-            {
-                Duration = TimeSpan.FromSeconds(5.2),
-                RepeatBehavior = RepeatBehavior.Forever
-            };
-            a.KeyFrames.Add(new DiscreteDoubleKeyFrame(first, KeyTime.FromTimeSpan(TimeSpan.Zero)));
-            a.KeyFrames.Add(new LinearDoubleKeyFrame(first, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(2.2))));
-            a.KeyFrames.Add(new EasingDoubleKeyFrame(second, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(2.6)), ease));
-            a.KeyFrames.Add(new LinearDoubleKeyFrame(second, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(4.8))));
-            a.KeyFrames.Add(new EasingDoubleKeyFrame(first, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(5.2)), ease));
-            return a;
         }
 
         // ================= MAP =================
@@ -647,9 +631,8 @@ namespace DemoRipper2026
             int tick, end;
             bool replay = TryReadTick(out tick, out end);
             TickText.Text = replay
-                ? "replay  " + FormatTime(TickSeconds(tick)) + " / " + FormatTime(TickSeconds(end))
-                  + "     tick " + tick + " / " + end
-                : "replay tick unavailable. Play a demo in retail BO2.";
+                ? FormatTime(TickSeconds(tick)) + " of " + FormatTime(TickSeconds(end)) + "   tick " + tick
+                : "";
             UpdateMarkText();
             UpdateDemoBar(replay, tick, end);
         }
@@ -659,8 +642,8 @@ namespace DemoRipper2026
         private void UpdateMarkText()
         {
             if (MarkInText == null) return;
-            MarkInText.Text = "start  " + TickLabel(_markIn, In1());
-            MarkOutText.Text = "end  " + TickLabel(_markOut, Out1());
+            MarkInText.Text = TickLabel(_markIn, In1());
+            MarkOutText.Text = TickLabel(_markOut, Out1());
             UpdateMultiUi();
         }
 
@@ -798,6 +781,22 @@ namespace DemoRipper2026
         [StructLayout(LayoutKind.Sequential)]
         private struct ClientRect { public int Left, Top, Right, Bottom; }
 
+        [DllImport("user32.dll")]
+        private static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+
+        /// <summary>
+        /// The window's size in the screen's own pixels. Asked plainly, Windows answers in this app's scale: a 1080p game
+        /// on a second screen at 100 % read as 2880×1620 when the main screen is at 150 %.
+        /// </summary>
+        private static bool TrueClientRect(IntPtr window, out ClientRect r)
+        {
+            IntPtr before = IntPtr.Zero;
+            try { before = SetThreadDpiAwarenessContext(new IntPtr(-3)); }        // per monitor
+            catch (EntryPointNotFoundException) { }                              // before Windows 10 1607
+            try { return GetClientRect(window, out r); }
+            finally { if (before != IntPtr.Zero) SetThreadDpiAwarenessContext(before); }
+        }
+
         private int _gameWidth, _gameHeight;       // BO2's last size seen while not minimised
 
         /// <summary>With Auto on, shows the bitrate BO2's current size would get, and puts it in the box.</summary>
@@ -808,7 +807,7 @@ namespace DemoRipper2026
             const string Table = "7470 up to 1080p · 12000 at 1440p · 20000 at 4K";
             IntPtr window = Mem.ProcessId > 0 && Mem.ModuleBase != IntPtr.Zero ? TheaterKeys.FindWindow(Mem.ProcessId) : IntPtr.Zero;
             ClientRect r;
-            if (window != IntPtr.Zero && GetClientRect(window, out r) && r.Right > 0 && r.Bottom > 0)
+            if (window != IntPtr.Zero && TrueClientRect(window, out r) && r.Right > 0 && r.Bottom > 0)
             {
                 _gameWidth = r.Right;
                 _gameHeight = r.Bottom;
@@ -1174,6 +1173,7 @@ namespace DemoRipper2026
         {
             _watchOffTick = OffTick;
             _watchIn = CurIn();
+            _armedFrom = Mem.ReadInt(Mem.At(_watchOffTick));
             _armed = true;
             RefreshWatch();
         }
@@ -1225,6 +1225,7 @@ namespace DemoRipper2026
                 // make the next good read look like a jump across the start tick.
                 if (tick <= 0) { Thread.Sleep(5); continue; }
 
+                if (prev < 0 && _armed && _armedFrom > 0) prev = _armedFrom;
                 if (prev >= 0)
                 {
                     if (_armed && CrossedStart(prev, tick, _watchIn))
@@ -1280,7 +1281,7 @@ namespace DemoRipper2026
             base.OnSourceInitialized(e);
 
             _hwnd = (HwndSource)PresentationSource.FromVisual(this);
-            ThemeTitleBar(_hwnd.Handle);
+            ThemeTitleBar();
             _hwnd.AddHook(HotkeyHook);
 
             RegisterAllHotkeys();
@@ -1984,6 +1985,9 @@ namespace DemoRipper2026
                     string k = line.Substring(0, eq).Trim();
                     string v = line.Substring(eq + 1).Trim();
 
+                    string old;
+                    if (OldBuiltIn.TryGetValue(k, out old) && v == old) continue;
+
                     if (k == "demodata") OffDemoDataBox.Text = v;
                     else if (k == "filename") OffFileNameBox.Text = v;
                     else if (k == "thumb") OffThumbBox.Text = v;
@@ -2016,6 +2020,11 @@ namespace DemoRipper2026
                     else if (k.StartsWith("key", StringComparison.Ordinal)) LoadHotkeySetting(k, v);
                     else if (k == "player") PlayerCombo.Text = v;
                     else if (k == "playerauto") AutoPlayerBox.IsChecked = v != "0";
+                    else if (k == "startasked") _startGameAsked = v == "1";
+                    else if (k == "look")
+                    {
+                        foreach (ComboBoxItem item in LookCombo.Items) if ((string)item.Tag == v) LookCombo.SelectedItem = item;
+                    }
                 }
             }
             catch { }
@@ -2056,7 +2065,9 @@ namespace DemoRipper2026
                     "fakeactivation=" + (FakeActivationBox.IsChecked == true ? "1" : "0"),
                     "player=" + PlayerText,
                     "keyrecord=" + _hotVk[0], "keystart=" + _hotVk[1], "keyend=" + _hotVk[2], "keygoto=" + _hotVk[3],
-                    "playerauto=" + (AutoPlayerBox.IsChecked == true ? "1" : "0")
+                    "playerauto=" + (AutoPlayerBox.IsChecked == true ? "1" : "0"),
+                    "startasked=" + (_startGameAsked ? "1" : "0"),
+                    "look=" + Look.Mode
                 });
             }
             catch { }
@@ -2120,11 +2131,9 @@ namespace DemoRipper2026
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
                 FontFamily = new FontFamily("Consolas"),
                 FontSize = 12,
-                Background = new SolidColorBrush(Color.FromRgb(0x2C, 0x25, 0x16)),
-                Foreground = new SolidColorBrush(Color.FromRgb(0xE6, 0xD6, 0xAE)),
-                BorderThickness = new Thickness(0)
+                Style = (Style)Resources["LogBox"]
             };
-            var save = new Button { Content = "Save a copy…", Padding = new Thickness(12, 4, 12, 4), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
+            var save = new Button { Content = "Save a copy…", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 0) };
             save.Click += (s2, e2) =>
             {
                 var dlg = new Microsoft.Win32.SaveFileDialog { FileName = "THIRD-PARTY-NOTICES.txt", Filter = "Text|*.txt" };
@@ -2142,7 +2151,10 @@ namespace DemoRipper2026
                 Owner = this,
                 Width = 700,
                 Height = 560,
-                Background = new SolidColorBrush(Color.FromRgb(0x15, 0x12, 0x0B)),
+                Background = Paint("Paper"),
+                Foreground = Paint("Ink"),
+                Resources = Resources,
+                Icon = Icon,
                 Content = panel
             }.ShowDialog();
         }
@@ -2185,7 +2197,7 @@ namespace DemoRipper2026
             {
                 sb.AppendLine("PE machine  " + pe.MachineName);
                 sb.AppendLine("PE built    " + pe.BuildUtc.ToString("yyyy-MM-dd HH:mm:ss") + " UTC");
-                sb.AppendLine("            the offsets are for 2026-08-17.");
+                sb.AppendLine("            the offsets are for " + OffsetsBuild + ".");
                 sb.AppendLine("            a different date means run Relocate.");
             }
 

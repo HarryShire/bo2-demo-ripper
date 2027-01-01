@@ -73,7 +73,8 @@ namespace DemoRipper2026
             }
 
             Process target = ps[0];
-            if (_handle != IntPtr.Zero && _pid == target.Id) return true;
+            // (Not while the game's place is unknown: a game that has only just started can't be read yet, so look again.)
+            if (_handle != IntPtr.Zero && _pid == target.Id && ModuleBase != IntPtr.Zero) return true;
 
             Detach();
             _handle = OpenProcess(PROCESS_VM_READ | PROCESS_QUERY_INFORMATION, false, target.Id);

@@ -36,7 +36,7 @@
     <WarningLevel>4</WarningLevel>
   </PropertyGroup>
   <PropertyGroup>
-    <ApplicationIcon>walleye.ico</ApplicationIcon>
+    <ApplicationIcon>fish.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="System" />
@@ -81,7 +81,10 @@
     <Compile Include="MultiClip.cs" />
     <Compile Include="Shortcuts.cs" />
     <Compile Include="TitleBar.cs" />
-    <Compile Include="Petals.cs" />
+    <Compile Include="Look.cs" />
+    <Compile Include="PaperCard.cs" />
+    <Compile Include="SoundDevices.cs" />
+    <Compile Include="StartGame.cs" />
     <Compile Include="ObsRecorder.cs" />
     <Compile Include="ProcessAudioCapture.cs" />
     <Compile Include="Theater.cs" />
@@ -139,11 +142,17 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="Letters.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Styles.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
   </ItemGroup>
   <ItemGroup>
-    <Resource Include="walleye.ico" />
-
-    <Resource Include="fish_button.png" />
+    <Resource Include="fish.ico" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
 using SharpDX.Direct3D11;
@@ -64,16 +65,24 @@ namespace DemoRipper2026
                 _winrtDevice, DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, _item.Size);
             _session = _pool.CreateCaptureSession(_item);
 
-            try { _session.IsCursorCaptureEnabled = false; } catch { }
-            try
-            {
-                var status = GraphicsCaptureAccess.RequestAccessAsync(GraphicsCaptureAccessKind.Borderless).AsTask().Result;
-                _session.IsBorderRequired = false;
-                BorderNote = "border off (access " + status + ")";
-            }
+            // Windows 10 doesn't have all of these. .NET looks them up when the method that uses them is first compiled, so
+            // each sits in a method of its own: there the failure can be caught, and the capture goes on without it.
+            try { HideCursor(); } catch { }
+            try { BorderNote = "border off (access " + HideBorder() + ")"; }
             catch (Exception ex) { BorderNote = "border stays on: " + ex.GetBaseException().Message; }
 
             _pool.FrameArrived += OnFrameArrived;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void HideCursor() { _session.IsCursorCaptureEnabled = false; }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private string HideBorder()
+        {
+            var status = GraphicsCaptureAccess.RequestAccessAsync(GraphicsCaptureAccessKind.Borderless).AsTask().Result;
+            _session.IsBorderRequired = false;
+            return status.ToString();
         }
 
         public void Start()
