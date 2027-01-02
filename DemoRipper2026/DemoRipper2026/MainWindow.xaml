@@ -36,7 +36,7 @@
             </StackPanel>
           </Border>
           <Button x:Name="StartGameButton" Content="Start BO2" Margin="8,0,0,0" Height="30" Click="StartGameButton_Click"
-                  ToolTip="Starts BO2 through Steam. BO2 can close by itself while starting when Windows has many sound devices turned on, so all but your default speakers and microphone go off for about 20 seconds and then come back. Not during a call or a sound recording."/>
+                  ToolTip="Starts BO2 through Steam."/>
         </StackPanel>
       </Grid>
 
@@ -47,6 +47,20 @@
           <TextBlock Text="Every clip gets its own folder inside this one. Set it once and it's remembered."
                      Style="{StaticResource Small}" FontSize="12.5" Margin="0,0,0,11"/>
           <Button x:Name="SetupChooseButton" Content="Choose folder…" HorizontalAlignment="Left" Click="ChooseLibrary_Click"/>
+        </StackPanel>
+      </l:PaperCard>
+
+      <!-- BO2 CLOSED WHILE STARTING: what can help (StartGame.cs) -->
+      <l:PaperCard x:Name="CrashPanel" Margin="0,0,0,12" Visibility="Collapsed">
+        <StackPanel>
+          <TextBlock Text="BO2 closed while starting" Style="{StaticResource Title}" Margin="0,0,0,5"/>
+          <TextBlock x:Name="CrashText" TextWrapping="Wrap" FontSize="12.5" Margin="0,0,0,11"/>
+          <WrapPanel>
+            <Button x:Name="SoundSettingsButton" Content="Open Sound settings" Margin="0,0,7,0" Click="SoundSettingsButton_Click"/>
+            <Button x:Name="CopyForAgentButton" Content="Copy for your AI agent" Margin="0,0,7,0" Click="CopyForAgentButton_Click"
+                    ToolTip="Copies a message that explains this and asks your own agent to help, step by step and with your say."/>
+            <Button x:Name="CrashCloseButton" Content="Close" Click="CrashCloseButton_Click"/>
+          </WrapPanel>
         </StackPanel>
       </l:PaperCard>
 

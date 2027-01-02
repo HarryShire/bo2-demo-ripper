@@ -12,11 +12,14 @@ you can load in Redacted later for the proper cinematic render.
 
 ![The window by day, at dusk and by night](docs/window.png)
 
-**Version 1.3.0**
+**Version 1.3.1**
+
+**New in 1.3.1:** **Start BO2** only starts the game; it no longer changes your sound devices. If BO2 closes by
+itself while starting, the app says so and what can help.
 
 **New in 1.3.0:** a new look that follows the time on your computer's clock: light blue by day, orange at dusk
 and dawn, deep blue with stars by night. The words stay readable at every minute of it. Start and end are two
-handles on the replay's timeline. **Start BO2** gets past BO2 closing by itself while starting. The window costs
+handles on the replay's timeline. **Start BO2** starts the game through Steam. The window costs
 the PC less than half of what it did. Fixed: **FISH** and **Go to** got stuck when the replay stood at its very end,
 and **FISH** right after **Go to** could miss the start.
 
@@ -88,11 +91,6 @@ the exe.
    The app jumps the replay back to just before your start point and plays.
    Recording starts at the start and stops at the end.
 6. The clip saves itself, and you hear a high beep.
-
-**BO2 closes by itself while starting?** That can happen when Windows has many sound devices turned on.
-With Steam open, press **Start BO2** instead: it turns off every sound device but your default speakers and
-microphone, starts the game, and turns them all back on about 20 seconds later. Not during a call or a sound
-recording: they can lose their sound.
 
 Everything in steps 4–6 works while BO2 has focus. Beeps tell you what happened:
 high for a start tick, lower for an end tick, a double beep when armed, a high
@@ -262,11 +260,13 @@ already exists, the take waits and the FISH button reads **Save clip**.
 **"BO2 can't be read"** — BO2 is open, but Windows won't let the app read it. If BO2 runs as administrator, start
 BO2 Demo Ripper as administrator too.
 
-**BO2 closes by itself a few seconds after starting** — Windows has too many sound devices turned on for it.
-Use **Start BO2** in the app, or turn off the ones you don't use in Windows' Sound settings. BO2 only looks at
-them while it starts.
+**BO2 closes by itself a few seconds after starting** — one reason can be many sound devices turned on in Windows.
+BO2 only looks at them while it starts. Turn off the ones you don't use in Windows' Sound settings, start BO2, and
+turn them back on once it runs. Keep your speakers on, or BO2 stays silent. Not during a call or a recording, or with
+a sound mixer running. If you started it with **Start BO2**, the
+app usually notices, and has a message you can copy to your own AI agent. If that isn't it, let Steam verify BO2's files.
 
-**A sound device is still off after Start BO2** — open BO2 Demo Ripper again: it turns back on whatever it
+**A sound device stayed off after using version 1.3.0** — open this version once: it turns back on what 1.3.0
 turned off. Or turn it on in Windows' Sound settings.
 
 **Nothing reads right after a game update** — open *Advanced* → *Offsets and maintenance* →
@@ -320,10 +320,7 @@ that key. Close it, or pick other keys under *Advanced* → *Offsets and mainten
   has been activated around each key.
 - Retail BO2 uses **Valve Anti-Cheat**. **Use it at your own risk.**
 - Use it in the theater, not in online matches.
-- **Start BO2** turns Windows' sound devices off, all but your default speakers and microphone, for about 20
-  seconds, the way Windows' own Sound window does, and back on. Don't use it during a call, while something is
-  recording sound, or with a sound mixer (such as Voicemeeter) that plays through another device: they can lose
-  their sound, and a mixer may need restarting.
+- The app never turns your sound devices off.
 
 This project isn't affiliated with Activision, Treyarch or Valve.
 

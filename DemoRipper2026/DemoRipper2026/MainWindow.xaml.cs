@@ -2020,7 +2020,6 @@ namespace DemoRipper2026
                     else if (k.StartsWith("key", StringComparison.Ordinal)) LoadHotkeySetting(k, v);
                     else if (k == "player") PlayerCombo.Text = v;
                     else if (k == "playerauto") AutoPlayerBox.IsChecked = v != "0";
-                    else if (k == "startasked") _startGameAsked = v == "1";
                     else if (k == "look")
                     {
                         foreach (ComboBoxItem item in LookCombo.Items) if ((string)item.Tag == v) LookCombo.SelectedItem = item;
@@ -2066,7 +2065,6 @@ namespace DemoRipper2026
                     "player=" + PlayerText,
                     "keyrecord=" + _hotVk[0], "keystart=" + _hotVk[1], "keyend=" + _hotVk[2], "keygoto=" + _hotVk[3],
                     "playerauto=" + (AutoPlayerBox.IsChecked == true ? "1" : "0"),
-                    "startasked=" + (_startGameAsked ? "1" : "0"),
                     "look=" + Look.Mode
                 });
             }
